@@ -1,0 +1,22 @@
+product: android/app
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - //shared
+  - $libs.androidx.activity.compose
+  - $compose.preview
+  - $compose.uiTooling
+  - $libs.maplibre.compose.runtime.vulkan.android: runtime-only
+
+settings:
+  compose: enabled
+  android:
+    namespace: com.example.demo_maplibre_compose
+    applicationId: com.example.demo_maplibre_compose
+    versionCode: 1
+    versionName: "1.0"
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

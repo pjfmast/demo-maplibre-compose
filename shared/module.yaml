@@ -1,0 +1,40 @@
+product:
+  type: kmp/lib
+  platforms: [ jvm, android, iosArm64, iosSimulatorArm64, wasmJs ]
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - $compose.runtime: exported
+  - $compose.foundation: exported
+  - $libs.compose.material3: exported
+  - $compose.ui
+  - $compose.components.resources
+  - $compose.preview
+  - $compose.hotReload.runtimeApi
+  - $libs.androidx.lifecycle.viewmodel.compose
+  - $libs.androidx.lifecycle.runtime.compose
+  - $libs.maplibre.compose: exported
+  - $libs.maplibre.compose.material3: exported
+  - $kotlin.serialization.json
+
+dependencies@android:
+  - $compose.uiTooling
+
+settings:
+  kotlin:
+    serialization:
+      enabled: true
+  compose:
+    enabled: true
+    resources:
+      packageName: com.example.demo_maplibre_compose.resources
+      # Generate public accessors so other modules (and previews) can use Res.*
+      exposedAccessors: true
+
+settings@android:
+  android:
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

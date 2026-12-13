@@ -1,0 +1,17 @@
+product: jvm/app
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - //shared
+  - $compose.ui
+  - $compose.preview
+  - $libs.kotlinx.coroutines.swing
+  - $libs.logback.classic
+  - $libs.maplibre.compose.runtime.opengl.windows.x64: runtime-only
+
+settings:
+  compose: enabled
+  jvm:
+    mainClass: com.example.demo_maplibre_compose.MainKt
