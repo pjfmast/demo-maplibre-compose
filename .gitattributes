@@ -1,0 +1,7 @@
+# MapLibre GL JS and npm dependencies copied by webApp/update-maplibre-js.ps1
+webApp/resources/maplibre-compose/** linguist-vendored
+webApp/resources/js-deps/** linguist-vendored
+
+# Kotlin Toolchain wrapper scripts
+kotlin linguist-vendored
+kotlin.bat linguist-vendored
