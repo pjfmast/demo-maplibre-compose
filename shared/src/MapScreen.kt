@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.demo_maplibre_compose.ui.icons.LocationOn
 import com.example.demo_maplibre_compose.ui.icons.Marker
@@ -63,14 +64,11 @@ import org.maplibre.compose.sources.GeoJsonSource
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.compose.util.DpPadding
-import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Polygon
 import org.maplibre.spatialk.geojson.Position
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -126,13 +124,16 @@ fun MapScreen(modifier: Modifier = Modifier) {
     }
 
     LaunchedEffect(mapState) {
-        val bounds = buildingsToBoundingBox(buildings.map { it.position }) ?: return@LaunchedEffect
-        mapState.animateCameraToBounds(
-            boundingBox = bounds,
+        val camera = mapState.cameraForCoordinates(
+            coordinates = buildings.map { it.position },
             fit = CameraFit(
                 pitch = 20.0,
-                fitPadding = DpPadding(left = 24.dp, top = 24.dp, right = 24.dp, bottom = 24.dp),
+                fitPadding = DpPadding.all(24.dp),
             ),
+        ) ?: return@LaunchedEffect
+
+        mapState.animateCamera(
+            update = camera.copy(zoom = minOf(camera.zoom, 17.0)).toCameraUpdate(),
             animation = CameraAnimation.Fly { duration = 2.seconds },
         )
     }
@@ -251,6 +252,8 @@ private fun LocationStatusCard(locationState: LocationState) {
     }
 }
 
+private fun DpPadding.Companion.all(padding: Dp) = DpPadding(padding, padding, padding, padding)
+
 private val avansHA = Position(latitude = 51.58491297414899, longitude = 4.797505832424382)
 private val avansLA = Position(latitude = 51.58568343253529, longitude = 4.791634926186674)
 private val avansLD = Position(latitude = 51.58585008956246, longitude = 4.7946282714871895)
@@ -329,26 +332,5 @@ private fun BuildingLayer() {
         iconSize = const(1.5f),
         textFont = const(listOf("Noto Sans Regular")),
         textField = feature["shortName"].asString(),
-    )
-}
-
-private fun buildingsToBoundingBox(positions: List<Position>): BoundingBox? {
-    if (positions.isEmpty()) return null
-
-    var minLat = Double.POSITIVE_INFINITY
-    var maxLat = Double.NEGATIVE_INFINITY
-    var minLon = Double.POSITIVE_INFINITY
-    var maxLon = Double.NEGATIVE_INFINITY
-
-    for (position in positions) {
-        minLat = min(minLat, position.latitude)
-        maxLat = max(maxLat, position.latitude)
-        minLon = min(minLon, position.longitude)
-        maxLon = max(maxLon, position.longitude)
-    }
-
-    return BoundingBox(
-        southwest = Position(longitude = minLon, latitude = minLat),
-        northeast = Position(longitude = maxLon, latitude = maxLat),
     )
 }
