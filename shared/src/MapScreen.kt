@@ -206,7 +206,7 @@ private fun LocationStatusCard(locationState: LocationState) {
                 if (permission.shouldShowRationale == true) {
                     Text(
                         "Deze app gebruikt je locatie alleen om je positie op de campuskaart te tonen en de kaart " +
-                            "met je mee te laten bewegen. Je locatie wordt niet opgeslagen of gedeeld.",
+                                "met je mee te laten bewegen. Je locatie wordt niet opgeslagen of gedeeld.",
                     )
                 } else {
                     Text("Locatietoegang is nodig om je positie te tonen.")
