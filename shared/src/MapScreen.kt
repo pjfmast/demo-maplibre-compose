@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -17,6 +19,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,12 +32,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.dp
 import com.example.demo_maplibre_compose.ui.icons.LocationOn
 import com.example.demo_maplibre_compose.ui.icons.Marker
+import com.example.demo_maplibre_compose.ui.icons.TrainStation
+import com.example.demo_maplibre_compose.ui.icons.TrainStationOther
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraFit
@@ -46,6 +54,7 @@ import org.maplibre.compose.expressions.dsl.case
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.condition
 import org.maplibre.compose.expressions.dsl.convertToString
+import org.maplibre.compose.expressions.dsl.eq
 import org.maplibre.compose.expressions.dsl.feature
 import org.maplibre.compose.expressions.dsl.gte
 import org.maplibre.compose.expressions.dsl.image
@@ -53,6 +62,8 @@ import org.maplibre.compose.expressions.dsl.not
 import org.maplibre.compose.expressions.dsl.plus
 import org.maplibre.compose.expressions.dsl.step
 import org.maplibre.compose.expressions.dsl.switch
+import org.maplibre.compose.expressions.dsl.textOffset
+import org.maplibre.compose.expressions.value.SymbolAnchor
 import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.compose.layers.CircleLayer
@@ -99,6 +110,7 @@ fun MapScreen(modifier: Modifier = Modifier) {
     )
     var trackingLocation by remember { mutableStateOf(false) }
     var selectedDemo by remember { mutableStateOf(MapDemo.Campus) }
+    var selectedStation by remember { mutableStateOf<StationInfo?>(null) }
 
     val mapState = rememberMapState(
         baseStyle = BaseStyle.Uri("https://tiles.openfreemap.org/styles/liberty"),
@@ -114,7 +126,11 @@ fun MapScreen(modifier: Modifier = Modifier) {
                 CampusFillLayer()
                 BuildingLayer()
             }
-            MapDemo.Stations -> StationClusterLayers()
+            MapDemo.Stations -> StationClusterLayers(
+                selectedStation = selectedStation,
+                onStationClick = { selectedStation = it },
+                onClearSelection = { selectedStation = null },
+            )
         }
         LocationIndicatorLayer(id = "user-location", locationState = locationState)
     }
@@ -129,6 +145,14 @@ fun MapScreen(modifier: Modifier = Modifier) {
                 rotate { onStart { trackingLocation = false } }
                 pitch { onStart { trackingLocation = false } }
             }
+            callbacks {
+                click {
+                    onUnhandled {
+                        selectedStation = null
+                        ClickResult.Pass
+                    }
+                }
+            }
         },
         uiOptions = MapUiOptions.Standard,
     ) {
@@ -138,6 +162,7 @@ fun MapScreen(modifier: Modifier = Modifier) {
                 onSelected = {
                     selectedDemo = it
                     trackingLocation = false
+                    selectedStation = null
                 },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -147,6 +172,15 @@ fun MapScreen(modifier: Modifier = Modifier) {
                 locationState = locationState,
                 trackingLocation = trackingLocation,
                 onTrackingLocationChange = { trackingLocation = it },
+            )
+        }
+        selectedStation?.let { station ->
+            StationInfoCard(
+                station = station,
+                onClose = { selectedStation = null },
+                modifier = Modifier
+                    .placedAt(station.position, Alignment.BottomCenter)
+                    .padding(bottom = 8.dp),
             )
         }
     }
@@ -410,7 +444,11 @@ private const val PDOK_STATIONS_URL =
     "https://api.pdok.nl/prorail/spoorwegen/ogc/v1/collections/station/items?f=json&limit=1000"
 
 @Composable
-private fun StationClusterLayers() {
+private fun StationClusterLayers(
+    selectedStation: StationInfo?,
+    onStationClick: (StationInfo) -> Unit,
+    onClearSelection: () -> Unit,
+) {
     val stations = rememberGeoJsonSource(GeoJsonData.Uri(PDOK_STATIONS_URL)) {
         cluster = true
         clusterRadius = 40
@@ -451,6 +489,7 @@ private fun StationClusterLayers() {
             fallback = const(Color.White),
         ),
         onClick = { features ->
+            onClearSelection()
             features.firstOrNull()?.let { cluster ->
                 scope.launch {
                     val handle = mapState.style.sources[stations] ?: return@launch
@@ -471,18 +510,36 @@ private fun StationClusterLayers() {
         textFont = const(listOf("Noto Sans Regular")),
     )
 
-    CircleLayer(
+    selectedStation?.let { station ->
+        CircleLayer(
+            id = "selected-station",
+            source = stations,
+            filter = feature["objectid"].convertToString() eq const(station.objectId),
+            radius = const(16.dp),
+            color = const(Color(0x66FFFFFF)),
+            strokeWidth = const(3.dp),
+            strokeColor = const(Color(0xFF1565C0)),
+        )
+    }
+
+    SymbolLayer(
         id = "station-points",
         source = stations,
         filter = !feature.has("point_count"),
-        radius = const(4.dp),
-        color = switch(
+        iconImage = switch(
             input = feature["beheerder"],
-            case(label = "ProRail", output = const(Color(0xFFFFC917))),
-            fallback = const(Color(0xFF757575)),
+            case(
+                label = "ProRail",
+                output = image(value = rememberVectorPainter(image = TrainStation)),
+            ),
+            fallback = image(value = rememberVectorPainter(image = TrainStationOther)),
         ),
-        strokeWidth = const(1.dp),
-        strokeColor = const(Color.White),
+        iconAllowOverlap = const(true),
+        hitPadding = 4.dp,
+        onClick = { features ->
+            features.firstOrNull()?.toStationInfo()?.let(onStationClick)
+            ClickResult.Consume
+        },
     )
 
     SymbolLayer(
@@ -492,5 +549,71 @@ private fun StationClusterLayers() {
         filter = !feature.has("point_count"),
         textField = feature["naam"].asString(),
         textFont = const(listOf("Noto Sans Regular")),
+        textAnchor = const(SymbolAnchor.Top),
+        textOffset = textOffset(0f.em, 1.1f.em),
+        textColor = const(Color(0xFF003082)),
+        textHaloColor = const(Color.White),
+        textHaloWidth = const(1.5.dp),
     )
+}
+
+private data class StationInfo(
+    val objectId: String,
+    val position: Position,
+    val name: String?,
+    val abbreviation: String?,
+    val operator: String?,
+    val route: String?,
+    val region: String?,
+)
+
+private fun Feature<*, JsonObject?>.toStationInfo(): StationInfo? {
+    val properties = properties ?: return null
+    val position = (geometry as? Point)?.coordinates ?: return null
+    val objectId = properties["objectid"]?.jsonPrimitive?.contentOrNull ?: return null
+
+    fun property(name: String): String? =
+        properties[name]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank)
+
+    return StationInfo(
+        objectId = objectId,
+        position = position,
+        name = property("naam"),
+        abbreviation = property("afkorting"),
+        operator = property("beheerder"),
+        route = property("kmlint_omschrijving"),
+        region = property("pgo_gebied_naam"),
+    )
+}
+
+@Composable
+private fun StationInfoCard(
+    station: StationInfo,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.widthIn(max = 300.dp),
+        shape = RoundedCornerShape(12.dp),
+        shadowElevation = 6.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = station.name ?: "Treinstation",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            station.abbreviation?.let { Text("Afkorting: $it") }
+            station.operator?.let { Text("Beheerder: $it") }
+            station.route?.let { Text("Traject: $it") }
+            station.region?.let { Text("Regio: $it") }
+            Row {
+                TextButton(onClick = onClose) {
+                    Text("Sluiten")
+                }
+            }
+        }
+    }
 }

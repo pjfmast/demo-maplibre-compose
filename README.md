@@ -65,8 +65,11 @@ af van de platformruntime en beschikbare systeemdiensten.
 
 Gebruik de keuzeknoppen bovenaan de kaart om te wisselen tussen de Avans-campusdemo en de demo met ProRail/PDOK-
 treinstations. De stationdemo haalt GeoJSON op van de PDOK OGC API, groepeert nabijgelegen stations en toont het aantal
-per cluster; klik op een cluster om in te zoomen. ProRail-stations zijn geel, andere beheerders grijs; een bruine rand
-geeft aan dat een cluster ook stations van een andere beheerder bevat. Hiervoor is een internetverbinding nodig.
+per cluster; klik op een cluster om in te zoomen. ProRail-stations hebben een blauw treinicoon, andere beheerders een
+grijs icoon; een bruine rand geeft aan dat een cluster ook stations van een andere beheerder bevat. Klik op een los
+station om de naam, afkorting, beheerder en beschikbare route- en regiogegevens te zien; tik op de kaart of op Sluiten
+om het label te verbergen.
+Hiervoor is een internetverbinding nodig.
 
 ---
 
