@@ -61,6 +61,13 @@ Android zijn coarse- en fine-locationpermissies gedeclareerd en iOS toont een ge
 locatiedialoogvenster. Browsers geven alleen locatie door via HTTPS of `localhost`. Op desktop hangt locatieondersteuning
 af van de platformruntime en beschikbare systeemdiensten.
 
+### Kaartdemo's
+
+Gebruik de keuzeknoppen bovenaan de kaart om te wisselen tussen de Avans-campusdemo en de demo met ProRail/PDOK-
+treinstations. De stationdemo haalt GeoJSON op van de PDOK OGC API, groepeert nabijgelegen stations en toont het aantal
+per cluster; klik op een cluster om in te zoomen. ProRail-stations zijn geel, andere beheerders grijs; een bruine rand
+geeft aan dat een cluster ook stations van een andere beheerder bevat. Hiervoor is een internetverbinding nodig.
+
 ---
 
 Learn more

@@ -8,9 +8,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.demo_maplibre_compose.ui.icons.LocationOn
 import com.example.demo_maplibre_compose.ui.icons.Marker
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -34,11 +40,22 @@ import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
+import org.maplibre.compose.expressions.dsl.asNumber
 import org.maplibre.compose.expressions.dsl.asString
+import org.maplibre.compose.expressions.dsl.case
 import org.maplibre.compose.expressions.dsl.const
+import org.maplibre.compose.expressions.dsl.condition
+import org.maplibre.compose.expressions.dsl.convertToString
 import org.maplibre.compose.expressions.dsl.feature
+import org.maplibre.compose.expressions.dsl.gte
 import org.maplibre.compose.expressions.dsl.image
+import org.maplibre.compose.expressions.dsl.not
+import org.maplibre.compose.expressions.dsl.plus
+import org.maplibre.compose.expressions.dsl.step
+import org.maplibre.compose.expressions.dsl.switch
+import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.interaction.MapInteractions
+import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.layers.FillLayer
 import org.maplibre.compose.layers.LocationIndicatorLayer
 import org.maplibre.compose.layers.SymbolLayer
@@ -60,10 +77,12 @@ import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.material3.DisappearingCompassButton
 import org.maplibre.compose.material3.ScaleBar
 import org.maplibre.compose.sources.GeoJsonData
+import org.maplibre.compose.sources.GeoJsonOptions
 import org.maplibre.compose.sources.GeoJsonSource
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.compose.util.DpPadding
+import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Point
@@ -71,6 +90,7 @@ import org.maplibre.spatialk.geojson.Polygon
 import org.maplibre.spatialk.geojson.Position
 import kotlin.time.Duration.Companion.seconds
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapScreen(modifier: Modifier = Modifier) {
     val locationState = rememberLocationState(
@@ -78,6 +98,7 @@ fun MapScreen(modifier: Modifier = Modifier) {
         headingProvider = rememberDefaultHeadingProvider(),
     )
     var trackingLocation by remember { mutableStateOf(false) }
+    var selectedDemo by remember { mutableStateOf(MapDemo.Campus) }
 
     val mapState = rememberMapState(
         baseStyle = BaseStyle.Uri("https://tiles.openfreemap.org/styles/liberty"),
@@ -88,8 +109,13 @@ fun MapScreen(modifier: Modifier = Modifier) {
             bearing = 270.0,
         ),
     ) {
-        CampusFillLayer()
-        BuildingLayer()
+        when (selectedDemo) {
+            MapDemo.Campus -> {
+                CampusFillLayer()
+                BuildingLayer()
+            }
+            MapDemo.Stations -> StationClusterLayers()
+        }
         LocationIndicatorLayer(id = "user-location", locationState = locationState)
     }
 
@@ -107,6 +133,16 @@ fun MapScreen(modifier: Modifier = Modifier) {
         uiOptions = MapUiOptions.Standard,
     ) {
         Box(Modifier.fillMaxSize()) {
+            DemoSelector(
+                selectedDemo = selectedDemo,
+                onSelected = {
+                    selectedDemo = it
+                    trackingLocation = false
+                },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 16.dp),
+            )
             OverlayOrnaments(
                 locationState = locationState,
                 trackingLocation = trackingLocation,
@@ -123,19 +159,54 @@ fun MapScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    LaunchedEffect(mapState) {
-        val camera = mapState.cameraForCoordinates(
-            coordinates = buildings.map { it.position },
-            fit = CameraFit(
-                pitch = 20.0,
-                fitPadding = DpPadding.all(24.dp),
-            ),
-        ) ?: return@LaunchedEffect
+    LaunchedEffect(mapState, selectedDemo) {
+        when (selectedDemo) {
+            MapDemo.Campus -> {
+                val camera = mapState.cameraForCoordinates(
+                    coordinates = buildings.map { it.position },
+                    fit = CameraFit(
+                        pitch = 20.0,
+                        fitPadding = DpPadding.all(24.dp),
+                    ),
+                ) ?: return@LaunchedEffect
 
-        mapState.animateCamera(
-            update = camera.copy(zoom = minOf(camera.zoom, 17.0)).toCameraUpdate(),
-            animation = CameraAnimation.Fly { duration = 2.seconds },
-        )
+                mapState.animateCamera(
+                    update = camera.copy(zoom = minOf(camera.zoom, 17.0)).toCameraUpdate(),
+                    animation = CameraAnimation.Fly { duration = 2.seconds },
+                )
+            }
+            MapDemo.Stations -> {
+                mapState.animateCameraToBounds(
+                    boundingBox = BoundingBox(west = 3.3, south = 50.7, east = 7.3, north = 53.6),
+                    fit = CameraFit(pitch = 0.0, fitPadding = DpPadding.all(24.dp)),
+                    animation = CameraAnimation.Fly { duration = 2.seconds },
+                )
+            }
+        }
+    }
+}
+
+private enum class MapDemo(val label: String) {
+    Campus("Avans"),
+    Stations("Treinstations"),
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DemoSelector(
+    selectedDemo: MapDemo,
+    onSelected: (MapDemo) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SingleChoiceSegmentedButtonRow(modifier = modifier) {
+        MapDemo.entries.forEachIndexed { index, demo ->
+            SegmentedButton(
+                selected = selectedDemo == demo,
+                onClick = { onSelected(demo) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = MapDemo.entries.size),
+                label = { Text(demo.label) },
+            )
+        }
     }
 }
 
@@ -205,7 +276,7 @@ private fun LocationStatusCard(locationState: LocationState) {
             if (permission is LocationPermission.NotGranted) {
                 if (permission.shouldShowRationale == true) {
                     Text(
-                        "Deze app gebruikt je locatie alleen om je positie op de campuskaart te tonen en de kaart " +
+                        "Deze app gebruikt je locatie alleen om je positie op de kaart te tonen en de kaart " +
                                 "met je mee te laten bewegen. Je locatie wordt niet opgeslagen of gedeeld.",
                     )
                 } else {
@@ -332,5 +403,94 @@ private fun BuildingLayer() {
         iconSize = const(1.5f),
         textFont = const(listOf("Noto Sans Regular")),
         textField = feature["shortName"].asString(),
+    )
+}
+
+private const val PDOK_STATIONS_URL =
+    "https://api.pdok.nl/prorail/spoorwegen/ogc/v1/collections/station/items?f=json&limit=1000"
+
+@Composable
+private fun StationClusterLayers() {
+    val stations = rememberGeoJsonSource(GeoJsonData.Uri(PDOK_STATIONS_URL)) {
+        cluster = true
+        clusterRadius = 40
+        clusterMaxZoom = 11
+        clusterProperties = mapOf(
+            "other_operator_count" to GeoJsonOptions.ClusterPropertyAggregator(
+                mapper = switch(
+                    input = feature["beheerder"],
+                    case(label = "ProRail", output = const(0)),
+                    fallback = const(1),
+                ),
+                reducer = feature["other_operator_count"].asNumber() + feature.accumulated().asNumber(),
+            ),
+        )
+    }
+    val pointCount = feature["point_count"].asNumber()
+    val otherOperatorCount = feature["other_operator_count"].asNumber()
+    val mapState = checkNotNull(LocalMapState.current)
+    val scope = rememberCoroutineScope()
+
+    CircleLayer(
+        id = "station-clusters",
+        source = stations,
+        filter = feature.has("point_count"),
+        radius = step(pointCount, const(14.dp), 25 to const(20.dp), 100 to const(28.dp)),
+        color = step(
+            pointCount,
+            const(Color(0xFF4FC3F7)),
+            25 to const(Color(0xFFFFB74D)),
+            100 to const(Color(0xFFE57373)),
+        ),
+        strokeWidth = const(2.dp),
+        strokeColor = switch(
+            condition(
+                test = otherOperatorCount gte const(1),
+                output = const(Color(0xFF6D4C41)),
+            ),
+            fallback = const(Color.White),
+        ),
+        onClick = { features ->
+            features.firstOrNull()?.let { cluster ->
+                scope.launch {
+                    val handle = mapState.style.sources[stations] ?: return@launch
+                    val zoom = handle.getClusterExpansionZoom(cluster) ?: return@launch
+                    val center = (cluster.geometry as? Point)?.coordinates ?: return@launch
+                    mapState.animateCamera(CameraUpdate(center = center, zoom = zoom))
+                }
+            }
+            ClickResult.Consume
+        },
+    )
+
+    SymbolLayer(
+        id = "station-cluster-counts",
+        source = stations,
+        filter = feature.has("point_count"),
+        textField = feature["point_count_abbreviated"].convertToString(),
+        textFont = const(listOf("Noto Sans Regular")),
+    )
+
+    CircleLayer(
+        id = "station-points",
+        source = stations,
+        filter = !feature.has("point_count"),
+        radius = const(4.dp),
+        color = switch(
+            input = feature["beheerder"],
+            case(label = "ProRail", output = const(Color(0xFFFFC917))),
+            fallback = const(Color(0xFF757575)),
+        ),
+        strokeWidth = const(1.dp),
+        strokeColor = const(Color.White),
+    )
+
+    SymbolLayer(
+        id = "station-labels",
+        source = stations,
+        minZoom = 9f,
+        filter = !feature.has("point_count"),
+        textField = feature["naam"].asString(),
+        textFont = const(listOf("Noto Sans Regular")),
     )
 }
