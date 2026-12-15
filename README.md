@@ -35,7 +35,7 @@ cannot capture map snapshots on Windows. On Windows, start the desktop app with 
 
 MapLibre Compose ships the MapLibre GL JS bundle inside its `maplibre-compose-wasm-js` klib (imported as
 `maplibre-compose/maplibre-gl/index.mjs`), and `@maplibre/vt-pbf` imports the npm packages `pbf` and
-`@mapbox/point-geometry`. Kotlin Toolchain 0.14.1 packages neither, so without a workaround the browser cannot resolve
+`@mapbox/point-geometry`. Kotlin Toolchain 0.15.0 packages neither, so without a workaround the browser cannot resolve
 these modules and the page keeps showing the loading spinner. The project therefore serves copies of these files from
 `webApp/resources` (`maplibre-compose/` and `js-deps/`) and declares a complete import map in
 `webApp/resources/index.html`. After upgrading MapLibre Compose, build the web app once and refresh the copies:
@@ -47,7 +47,7 @@ powershell -ExecutionPolicy Bypass -File webApp\update-maplibre-js.ps1
 
 Then compare the import map in `index.html` with the generated
 `build/tasks/_webApp_buildWasmJsAppWasmJsDebug/import-map-loader.js`. If the build fails with `Module .bin not found`,
-delete `build\tasks\_webApp_npmInstallWasmJs\node_modules\.bin` and build again (also a Kotlin Toolchain 0.14.1 issue).
+delete `build\tasks\_webApp_npmInstallWasmJs\node_modules\.bin` and build again (also a Kotlin Toolchain 0.15.0 issue).
 
 ### Testing
 

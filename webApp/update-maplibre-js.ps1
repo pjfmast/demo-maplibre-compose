@@ -1,4 +1,4 @@
-# Refreshes the JavaScript files in webApp/resources that the Kotlin Toolchain (0.14.1) does not package itself:
+# Refreshes the JavaScript files in webApp/resources that the Kotlin Toolchain (0.15.0) does not package itself:
 # - the MapLibre GL JS bundle embedded in the maplibre-compose-wasm-js klib (served as ./maplibre-compose/...)
 # - pbf and @mapbox/point-geometry, the transitive npm dependencies of @maplibre/vt-pbf (served as ./js-deps/...)
 # Run it from the project root after changing the maplibre-compose version and building the web app once:

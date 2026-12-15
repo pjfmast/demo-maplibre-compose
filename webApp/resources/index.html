@@ -6,7 +6,7 @@
     <title>demo-maplibre-compose</title>
     <link type="text/css" rel="stylesheet" href="styles.css">
     <!--
-      Workaround for Kotlin Toolchain 0.14.1: its generated import map misses the MapLibre GL JS bundle that ships inside
+      Workaround for Kotlin Toolchain 0.15.0: its generated import map misses the MapLibre GL JS bundle that ships inside
       the maplibre-compose klib and the transitive npm dependencies of @maplibre/vt-pbf. This map lists every module the
       app needs (including the Toolchain's own vendor entries), so it also works in browsers that support only one map.
       See README.md ("Web app") for how to refresh these files after a MapLibre Compose upgrade.
