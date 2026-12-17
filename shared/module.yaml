@@ -17,6 +17,7 @@ dependencies:
   - $libs.androidx.lifecycle.runtime.compose
   - $libs.maplibre.compose: exported
   - $libs.maplibre.compose.material3: exported
+  - $libs.maplibre.compose.location
   - $kotlin.serialization.json
 
 dependencies@android:

@@ -2,12 +2,12 @@ package com.example.demo_maplibre_compose
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-import org.maplibre.compose.desktop.ProvideMapPresentationHost
-import org.maplibre.compose.desktop.rememberAwtComposeMapPresentationHost
+import org.maplibre.compose.map.ProvideDesktopMapPresentationHost
+import org.maplibre.compose.map.rememberDesktopAwtMapPresentationHost
 
 fun main() = application {
     Window(onCloseRequest = ::exitApplication, title = "demo-maplibre-compose") {
-        ProvideMapPresentationHost(rememberAwtComposeMapPresentationHost(window)) {
+        ProvideDesktopMapPresentationHost(rememberDesktopAwtMapPresentationHost(window)) {
             App()
         }
     }

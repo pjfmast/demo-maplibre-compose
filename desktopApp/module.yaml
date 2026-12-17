@@ -9,7 +9,7 @@ dependencies:
   - $compose.preview
   - $libs.kotlinx.coroutines.swing
   - $libs.logback.classic
-  - $libs.maplibre.compose.runtime.opengl.windows.x64: runtime-only
+  - $libs.maplibre.compose.runtime.windows.x64: runtime-only
 
 settings:
   compose: enabled

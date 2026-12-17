@@ -13,6 +13,9 @@ The `kotlin` (macOS/Linux) and `kotlin.bat` (Windows) scripts in the project roo
 the Kotlin Toolchain: they download the pinned toolchain version on first use, so no separate installation is required.
 Build the whole project with `./kotlin build` (or `.\kotlin.bat build` on Windows).
 
+MapLibre Compose 0.22.0 requires Kotlin 2.5.0, Java 25 or newer for desktop, and Android compile SDK 37.2 or newer. These
+versions are configured in the project.
+
 ### Running
 
 Use the run configurations provided by the run widget in your IDE's toolbar. You can also run each module from the
@@ -24,30 +27,17 @@ command line:
 - Web app: `./kotlin run -m webApp`
 
 MapLibre Compose needs a native runtime for each desktop platform. The desktop module currently selects the Windows x64
-OpenGL runtime; select the matching runtime artifact in `desktopApp/module.yaml` when building for Linux or macOS.
-The recommended Windows Vulkan runtime is not used because in MapLibre Compose 0.21.0 its Vulkan → Direct3D 12 texture
-import shows the map as scrambled blocks on some GPUs (seen on Intel Graphics). The OpenGL runtime renders correctly, but
-cannot capture map snapshots on Windows. On Windows, start the desktop app with native access enabled:
+runtime artifact; select the matching runtime artifact in `desktopApp/module.yaml` when building for Linux or macOS. The
+new MapLibre Compose 0.22.0 runtime uses the `mln-rs` engine and fixes the Windows Intel Vulkan texture-alignment issue
+that affected 0.21.0. On Windows, start the desktop app with native access enabled:
 
 `.\kotlin.bat run -m desktopApp --jvm-args=--enable-native-access=ALL-UNNAMED`
 
 #### Web app
 
-MapLibre Compose ships the MapLibre GL JS bundle inside its `maplibre-compose-wasm-js` klib (imported as
-`maplibre-compose/maplibre-gl/index.mjs`), and `@maplibre/vt-pbf` imports the npm packages `pbf` and
-`@mapbox/point-geometry`. Kotlin Toolchain 0.15.0 packages neither, so without a workaround the browser cannot resolve
-these modules and the page keeps showing the loading spinner. The project therefore serves copies of these files from
-`webApp/resources` (`maplibre-compose/` and `js-deps/`) and declares a complete import map in
-`webApp/resources/index.html`. After upgrading MapLibre Compose, build the web app once and refresh the copies:
-
-```
-.\kotlin.bat build -m webApp -p wasmJs
-powershell -ExecutionPolicy Bypass -File webApp\update-maplibre-js.ps1
-```
-
-Then compare the import map in `index.html` with the generated
-`build/tasks/_webApp_buildWasmJsAppWasmJsDebug/import-map-loader.js`. If the build fails with `Module .bin not found`,
-delete `build\tasks\_webApp_npmInstallWasmJs\node_modules\.bin` and build again (also a Kotlin Toolchain 0.15.0 issue).
+MapLibre Compose 0.22.0 uses the `mln-rs` renderer for WebAssembly. The app no longer needs the MapLibre GL JS bundle,
+manual JavaScript dependency copies, an import map, or an `installMaplibreCompose()` call. Build and run it with the
+standard Kotlin Toolchain commands above.
 
 ### Testing
 

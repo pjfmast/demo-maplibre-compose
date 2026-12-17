@@ -48,30 +48,30 @@ import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
-import org.maplibre.compose.expressions.dsl.asNumber
-import org.maplibre.compose.expressions.dsl.asString
-import org.maplibre.compose.expressions.dsl.case
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.condition
-import org.maplibre.compose.expressions.dsl.convertToString
-import org.maplibre.compose.expressions.dsl.eq
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.gte
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.expressions.dsl.not
-import org.maplibre.compose.expressions.dsl.plus
-import org.maplibre.compose.expressions.dsl.step
-import org.maplibre.compose.expressions.dsl.switch
-import org.maplibre.compose.expressions.dsl.textOffset
-import org.maplibre.compose.expressions.value.SymbolAnchor
+import org.maplibre.compose.camera.DpPadding
+import org.maplibre.compose.expression.dsl.asNumber
+import org.maplibre.compose.expression.dsl.asString
+import org.maplibre.compose.expression.dsl.branch
+import org.maplibre.compose.expression.dsl.case
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.convertToString
+import org.maplibre.compose.expression.dsl.eq
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.gte
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.expression.dsl.not
+import org.maplibre.compose.expression.dsl.plus
+import org.maplibre.compose.expression.dsl.step
+import org.maplibre.compose.expression.dsl.textOffset
+import org.maplibre.compose.expression.value.SymbolAnchor
 import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.interaction.MapInteractions
-import org.maplibre.compose.layers.CircleLayer
-import org.maplibre.compose.layers.FillLayer
-import org.maplibre.compose.layers.LocationIndicatorLayer
-import org.maplibre.compose.layers.SymbolLayer
+import org.maplibre.compose.layer.CircleLayer
+import org.maplibre.compose.layer.FillLayer
+import org.maplibre.compose.layer.SymbolLayer
 import org.maplibre.compose.location.LocationBackendAvailability
 import org.maplibre.compose.location.LocationPermission
+import org.maplibre.compose.location.LocationPuckLayer
 import org.maplibre.compose.location.LocationState
 import org.maplibre.compose.location.LocationTrackingEffect
 import org.maplibre.compose.location.LocationTrackingStatus
@@ -87,12 +87,11 @@ import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.material3.DisappearingCompassButton
 import org.maplibre.compose.material3.ScaleBar
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonOptions
-import org.maplibre.compose.sources.GeoJsonSource
-import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.GeoJsonOptions
+import org.maplibre.compose.source.GeoJsonSource
+import org.maplibre.compose.source.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
-import org.maplibre.compose.util.DpPadding
 import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
@@ -132,26 +131,17 @@ fun MapScreen(modifier: Modifier = Modifier) {
                 onClearSelection = { selectedStation = null },
             )
         }
-        LocationIndicatorLayer(id = "user-location", locationState = locationState)
+        LocationPuckLayer(id = "user-location", locationState = locationState)
     }
 
     MaplibreMap(
         modifier = modifier,
         state = mapState,
         interactions = MapInteractions {
-            camera {
-                pan { onStart { trackingLocation = false } }
-                zoom { onStart { trackingLocation = false } }
-                rotate { onStart { trackingLocation = false } }
-                pitch { onStart { trackingLocation = false } }
-            }
-            callbacks {
-                click {
-                    onUnhandled {
-                        selectedStation = null
-                        ClickResult.Pass
-                    }
-                }
+            onPanStart { trackingLocation = false }
+            onUnhandledClick {
+                selectedStation = null
+                ClickResult.Pass
             }
         },
         uiOptions = MapUiOptions.Standard,
@@ -185,11 +175,11 @@ fun MapScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    LocationTrackingEffect(locationState = locationState, enabled = trackingLocation) {
-        if (previousLocation == null) {
-            mapState.animateCamera(CameraUpdate(center = currentLocation.position, zoom = 17.0))
+    LocationTrackingEffect(locationState = locationState, enabled = trackingLocation) { change ->
+        if (change.previousLocation == null) {
+            mapState.animateCamera(CameraUpdate(center = change.currentLocation.position, zoom = 17.0))
         } else {
-            updateCamera(mapState)
+            change.updateCamera(mapState)
         }
     }
 
@@ -200,7 +190,7 @@ fun MapScreen(modifier: Modifier = Modifier) {
                     coordinates = buildings.map { it.position },
                     fit = CameraFit(
                         pitch = 20.0,
-                        fitPadding = DpPadding.all(24.dp),
+                        margin = DpPadding.all(24.dp),
                     ),
                 ) ?: return@LaunchedEffect
 
@@ -212,7 +202,7 @@ fun MapScreen(modifier: Modifier = Modifier) {
             MapDemo.Stations -> {
                 mapState.animateCameraToBounds(
                     boundingBox = BoundingBox(west = 3.3, south = 50.7, east = 7.3, north = 53.6),
-                    fit = CameraFit(pitch = 0.0, fitPadding = DpPadding.all(24.dp)),
+                    fit = CameraFit(pitch = 0.0, margin = DpPadding.all(24.dp)),
                     animation = CameraAnimation.Fly { duration = 2.seconds },
                 )
             }
@@ -253,7 +243,7 @@ private fun BoxScope.OverlayOrnaments(
     val mapState = checkNotNull(LocalMapState.current) { "Map controls must be inside a map overlay" }
 
     ScaleBar(
-        metersPerDp = { mapState.viewport?.metersPerDpAtCenter ?: 0.0 },
+        metersPerDp = { mapState.viewport?.metersPerDpAtCenter() ?: 0.0 },
         modifier = Modifier.align(Alignment.TopStart),
     )
     DisappearingCompassButton(
@@ -414,9 +404,10 @@ private fun CampusFillLayer() {
     FillLayer(
         id = "campus-fill-layer",
         source = source,
-        color = const(Color(0x334CAF50)),
-        outlineColor = const(Color(0xFF2E7D32)),
-    )
+    ) {
+        color = const(Color(0x334CAF50))
+        outlineColor = const(Color(0xFF2E7D32))
+    }
 }
 
 @Composable
@@ -426,18 +417,20 @@ private fun BuildingLayer() {
             geoJson = FeatureCollection(features = buildings.map { it.toFeature() }),
         ),
     )
+    val markerImage = image(
+        value = rememberVectorPainter(image = Marker),
+        drawAsSdf = true,
+    )
     SymbolLayer(
         id = "building-symbol-layer",
         source = buildingsSource,
-        iconImage = image(
-            value = rememberVectorPainter(image = Marker),
-            drawAsSdf = true,
-        ),
-        iconColor = const(Color.hsv(347.27f, 1f, 0.7765f, 0.5f)),
-        iconSize = const(1.5f),
-        textFont = const(listOf("Noto Sans Regular")),
-        textField = feature["shortName"].asString(),
-    )
+    ) {
+        iconImage = markerImage
+        iconColor = const(Color.hsv(347.27f, 1f, 0.7765f, 0.5f))
+        iconSize = const(1.5f)
+        textFont = const(listOf("Noto Sans Regular"))
+        textField = feature["shortName"].asString()
+    }
 }
 
 private const val PDOK_STATIONS_URL =
@@ -449,15 +442,19 @@ private fun StationClusterLayers(
     onStationClick: (StationInfo) -> Unit,
     onClearSelection: () -> Unit,
 ) {
+    val trainStationImage = image(value = rememberVectorPainter(image = TrainStation))
+    val trainStationOtherImage = image(value = rememberVectorPainter(image = TrainStationOther))
     val stations = rememberGeoJsonSource(GeoJsonData.Uri(PDOK_STATIONS_URL)) {
         cluster = true
         clusterRadius = 40
         clusterMaxZoom = 11
         clusterProperties = mapOf(
             "other_operator_count" to GeoJsonOptions.ClusterPropertyAggregator(
-                mapper = switch(
-                    input = feature["beheerder"],
-                    case(label = "ProRail", output = const(0)),
+                mapper = case(
+                    branch(
+                        test = feature["beheerder"].asString() eq const("ProRail"),
+                        output = const(0),
+                    ),
                     fallback = const(1),
                 ),
                 reducer = feature["other_operator_count"].asNumber() + feature.accumulated().asNumber(),
@@ -472,89 +469,97 @@ private fun StationClusterLayers(
     CircleLayer(
         id = "station-clusters",
         source = stations,
-        filter = feature.has("point_count"),
-        radius = step(pointCount, const(14.dp), 25 to const(20.dp), 100 to const(28.dp)),
+    ) {
+        filter = feature.has("point_count")
+        radius = step(pointCount, const(14.dp), 25 to const(20.dp), 100 to const(28.dp))
         color = step(
             pointCount,
             const(Color(0xFF4FC3F7)),
             25 to const(Color(0xFFFFB74D)),
             100 to const(Color(0xFFE57373)),
-        ),
-        strokeWidth = const(2.dp),
-        strokeColor = switch(
-            condition(
+        )
+        strokeWidth = const(2.dp)
+        strokeColor = case(
+            branch(
                 test = otherOperatorCount gte const(1),
                 output = const(Color(0xFF6D4C41)),
             ),
             fallback = const(Color.White),
-        ),
-        onClick = { features ->
-            onClearSelection()
-            features.firstOrNull()?.let { cluster ->
-                scope.launch {
-                    val handle = mapState.style.sources[stations] ?: return@launch
-                    val zoom = handle.getClusterExpansionZoom(cluster) ?: return@launch
-                    val center = (cluster.geometry as? Point)?.coordinates ?: return@launch
-                    mapState.animateCamera(CameraUpdate(center = center, zoom = zoom))
+        )
+        interactions {
+            onClick { event ->
+                onClearSelection()
+                event.hits.firstOrNull()?.feature?.let { cluster ->
+                    scope.launch {
+                        val handle = mapState.style.sources[stations] ?: return@launch
+                        val zoom = handle.getClusterExpansionZoom(cluster) ?: return@launch
+                        val center = (cluster.geometry as? Point)?.coordinates ?: return@launch
+                        mapState.animateCamera(CameraUpdate(center = center, zoom = zoom))
+                    }
                 }
+                ClickResult.Consume
             }
-            ClickResult.Consume
-        },
-    )
+        }
+    }
 
     SymbolLayer(
         id = "station-cluster-counts",
         source = stations,
-        filter = feature.has("point_count"),
-        textField = feature["point_count_abbreviated"].convertToString(),
-        textFont = const(listOf("Noto Sans Regular")),
-    )
+    ) {
+        filter = feature.has("point_count")
+        textField = feature["point_count_abbreviated"].convertToString()
+        textFont = const(listOf("Noto Sans Regular"))
+    }
 
     selectedStation?.let { station ->
         CircleLayer(
             id = "selected-station",
             source = stations,
-            filter = feature["objectid"].convertToString() eq const(station.objectId),
-            radius = const(16.dp),
-            color = const(Color(0x66FFFFFF)),
-            strokeWidth = const(3.dp),
-            strokeColor = const(Color(0xFF1565C0)),
-        )
+        ) {
+            filter = feature["objectid"].convertToString() eq const(station.objectId)
+            radius = const(16.dp)
+            color = const(Color(0x66FFFFFF))
+            strokeWidth = const(3.dp)
+            strokeColor = const(Color(0xFF1565C0))
+        }
     }
 
     SymbolLayer(
         id = "station-points",
         source = stations,
-        filter = !feature.has("point_count"),
-        iconImage = switch(
-            input = feature["beheerder"],
-            case(
-                label = "ProRail",
-                output = image(value = rememberVectorPainter(image = TrainStation)),
+    ) {
+        filter = !feature.has("point_count")
+        iconImage = case(
+            branch(
+                test = feature["beheerder"].asString() eq const("ProRail"),
+                output = trainStationImage,
             ),
-            fallback = image(value = rememberVectorPainter(image = TrainStationOther)),
-        ),
-        iconAllowOverlap = const(true),
-        hitPadding = 4.dp,
-        onClick = { features ->
-            features.firstOrNull()?.toStationInfo()?.let(onStationClick)
-            ClickResult.Consume
-        },
-    )
+            fallback = trainStationOtherImage,
+        )
+        iconAllowOverlap = const(true)
+        interactions {
+            hitPadding = 4.dp
+            onClick { event ->
+                event.hits.firstOrNull()?.feature?.toStationInfo()?.let(onStationClick)
+                ClickResult.Consume
+            }
+        }
+    }
 
     SymbolLayer(
         id = "station-labels",
         source = stations,
-        minZoom = 9f,
-        filter = !feature.has("point_count"),
-        textField = feature["naam"].asString(),
-        textFont = const(listOf("Noto Sans Regular")),
-        textAnchor = const(SymbolAnchor.Top),
-        textOffset = textOffset(0f.em, 1.1f.em),
-        textColor = const(Color(0xFF003082)),
-        textHaloColor = const(Color.White),
-        textHaloWidth = const(1.5.dp),
-    )
+    ) {
+        minZoom = 9f
+        filter = !feature.has("point_count")
+        textField = feature["naam"].asString()
+        textFont = const(listOf("Noto Sans Regular"))
+        textAnchor = const(SymbolAnchor.Top)
+        textOffset = textOffset(0f.em, 1.1f.em)
+        textColor = const(Color(0xFF003082))
+        textHaloColor = const(Color.White)
+        textHaloWidth = const(1.5.dp)
+    }
 }
 
 private data class StationInfo(

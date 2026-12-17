@@ -8,7 +8,6 @@ dependencies:
   - $libs.androidx.activity.compose
   - $compose.preview
   - $compose.uiTooling
-  - $libs.maplibre.compose.runtime.vulkan.android: runtime-only
 
 settings:
   compose: enabled
